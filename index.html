@@ -1,31 +1,38 @@
-<style scoped>
-
-body {
-    font-family: Arial, sans-serif;
-    margin: auto;
-    padding: 20px;
-}
-
-</style>
-<script type="text/x-mathjax-config">
-    MathJax.Hub.Config({
-      tex2jax: {
-        inlineMath: [['$', '$'], ['\\(', '\\)']],   // inline: $...$ ou \(...\)
-        displayMath: [['$$', '$$'], ['\\[', '\\]']],// bloco: $$...$$ ou \[...\]
-        processEscapes: true,                       // permite usar \$ para mostrar o símbolo $
-        skipTags: ['script','noscript','style','textarea','pre','code'],
-        processClass: "mathjax_process",
-        ignoreClass: "mathjax_ignore"
-      },
-      TeX: {
-        equationNumbers: { autoNumber: "AMS" }      // opcional: numeração de equações
-      },
-      showProcessingMessages: false,
-      messageStyle: "none"
-    });
-</script>
-<!-- Carrega MathJax 2.7.9 (perfil TeX + CommonHTML) -->
-<script async src="https://cdn.jsdelivr.net/npm/mathjax@2.7.9/MathJax.js?config=TeX-AMS_CHTML"></script>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Embedding Steps</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            margin: auto;
+            max-width: 900px;
+            padding: 20px;
+        }
+    </style>
+    <script type="text/x-mathjax-config">
+        MathJax.Hub.Config({
+          tex2jax: {
+            inlineMath: [['$', '$'], ['\\(', '\\)']],   // inline: $...$ ou \(...\)
+            displayMath: [['$$', '$$'], ['\\[', '\\]']],// bloco: $$...$$ ou \[...\]
+            processEscapes: true,                       // permite usar \$ para mostrar o símbolo $
+            skipTags: ['script','noscript','style','textarea','pre','code'],
+            processClass: "mathjax_process",
+            ignoreClass: "mathjax_ignore"
+          },
+          TeX: {
+            equationNumbers: { autoNumber: "AMS" }      // opcional: numeração de equações
+          },
+          showProcessingMessages: false,
+          messageStyle: "none"
+        });
+    </script>
+    <!-- Carrega MathJax 2.7.9 (perfil TeX + CommonHTML) -->
+    <script async src="https://cdn.jsdelivr.net/npm/mathjax@2.7.9/MathJax.js?config=TeX-AMS_CHTML"></script>
+</head>
+<body>
 <h2
 id="o-servidor-manda-a-transformação-para-a-aplicação-por-um-canal-criptografado-e-revogável">1)
 O servidor manda a transformação para a aplicação por um canal
@@ -247,3 +254,5 @@ cliente) e <strong>resistência prática</strong> à inversão/observação —
 mesmo adotando a aplicação da transformação <strong>no
 cliente</strong>.</p>
 </blockquote>
+</body>
+</html>
