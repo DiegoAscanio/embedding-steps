@@ -1,0 +1,249 @@
+<style scoped>
+
+body {
+    font-family: Arial, sans-serif;
+    margin: auto;
+    padding: 20px;
+}
+
+</style>
+<script type="text/x-mathjax-config">
+    MathJax.Hub.Config({
+      tex2jax: {
+        inlineMath: [['$', '$'], ['\\(', '\\)']],   // inline: $...$ ou \(...\)
+        displayMath: [['$$', '$$'], ['\\[', '\\]']],// bloco: $$...$$ ou \[...\]
+        processEscapes: true,                       // permite usar \$ para mostrar o símbolo $
+        skipTags: ['script','noscript','style','textarea','pre','code'],
+        processClass: "mathjax_process",
+        ignoreClass: "mathjax_ignore"
+      },
+      TeX: {
+        equationNumbers: { autoNumber: "AMS" }      // opcional: numeração de equações
+      },
+      showProcessingMessages: false,
+      messageStyle: "none"
+    });
+</script>
+<!-- Carrega MathJax 2.7.9 (perfil TeX + CommonHTML) -->
+<script async src="https://cdn.jsdelivr.net/npm/mathjax@2.7.9/MathJax.js?config=TeX-AMS_CHTML"></script>
+<h2
+id="o-servidor-manda-a-transformação-para-a-aplicação-por-um-canal-criptografado-e-revogável">1)
+O servidor manda a transformação para a aplicação por um canal
+criptografado e revogável</h2>
+<p><strong>O que fazer</strong></p>
+<ul>
+<li>No servidor, derive uma transformação <strong>cancelável e
+determinística por versão</strong> (<span
+class="math inline"><em>T</em><sub><em>K</em>, <em>v</em></sub></span>)
+(ex.: projeção aleatória (R), viés (b), tamanho do template (m), prob.
+de ruído (p)).</li>
+<li>Empacote isso num <strong>token de transformação</strong>:
+<code>{versão v, m, p, (R,b) derivados via HKDF, validade (TTL), nonce}</code>.</li>
+<li>Envie o token ao cliente por <strong>mTLS</strong> com
+<em>certificate pinning</em>, <strong>ECDHE</strong> (sigilo perfeito) e
+<strong>nonce+timestamp</strong> (anti-replay).</li>
+<li><strong>Não</strong> exponha o segredo raiz (pepper) nem chaves
+mestras: só parâmetros <strong>derivados e revogáveis</strong>.</li>
+</ul>
+<p><strong>Por quê</strong></p>
+<ul>
+<li>Garante <strong>estabilidade</strong> (mesma máscara enquanto a
+versão v estiver ativa) e <strong>revogabilidade</strong> (rotaciona
+v/seed ao precisar).</li>
+<li>Mantém a <strong>comparabilidade</strong> com a base enrolada na
+mesma versão.</li>
+<li>Reduz superexposição de segredo (o cliente recebe apenas <em>o
+necessário</em>, por tempo limitado).</li>
+</ul>
+<hr />
+<h2
+id="a-aplicação-captura-a-foto-produz-o-vetor-e-aplica-a-transformação-então-envia-o-dado-transformado">2)
+A aplicação captura a foto, produz o vetor e aplica a transformação,
+então envia o dado transformado</h2>
+<p><strong>O que fazer</strong></p>
+<ul>
+<li>Capturar imagem com <strong>liveness/PAD</strong> (piscada, variação
+de iluminação, etc.).</li>
+<li>Extrair o <strong>embedding</strong> <span
+class="math inline"><em>z</em> ∈ ℝ<sup><em>d</em></sup></span> (ex.:
+<span class="math inline"><em>d</em> = 512</span>),
+<strong>L2-normalizar</strong> <span
+class="math inline"><em>z</em></span>.</li>
+<li>Aplicar localmente o token: <span
+class="math inline"><em>t</em><sub>0</sub> = sign(<em>R</em><em>z</em> + <em>b</em>) ∈ 0, 1<sup><em>m</em></sup></span>.</li>
+<li>(Opcional, se especificado no token) aplicar <strong>ruído
+controlado</strong> (<em>randomized response</em>) bit-a-bit com
+probabilidade (p). Resultado: (t).</li>
+<li>Enviar ao servidor <strong>somente</strong>
+<code>{t, versão v, metadados mínimos}</code> por
+<strong>mTLS</strong>.</li>
+</ul>
+<p><strong>Por quê</strong></p>
+<ul>
+<li><strong>Minimização de dados</strong> (LGPD): a foto não sai do
+dispositivo.</li>
+<li>O template <strong>binarizado e ruidoso</strong> é útil para
+matching e <strong>não-invertível na prática</strong>.</li>
+</ul>
+<hr />
+<h2
+id="o-servidor-compara-com-a-base-local-mesma-transformação-por-distância-não-por-triplet-loss">3)
+O servidor compara com a base local (mesma transformação), por distância
+— não por “triplet loss”</h2>
+<p><strong>O que fazer</strong></p>
+<ul>
+<li><p>Manter a base <strong>já convertida</strong> para a mesma versão
+(v) (ou converter no enrolamento).</p></li>
+<li><p>Comparar <strong>por distância</strong>:</p>
+<ul>
+<li>Se binário → <strong>distância de Hamming</strong> <span
+class="math inline"><em>d</em><sub><em>H</em></sub>(<em>t</em>, <em>t</em>′)</span>.</li>
+<li>Se vetorial <span
+class="math inline"><em>s</em><em>e</em><em>m</em><em>b</em><em>i</em><em>n</em><em>a</em><em>r</em><em>i</em><em>z</em><em>a</em><em>r</em></span>
+→ <strong>cosseno/L2</strong>.</li>
+</ul></li>
+<li><p><strong>1:1</strong>: aceitar se <span
+class="math inline"><em>d</em><sub><em>H</em></sub> ≤ <em>τ</em></span>.
+<strong>1:N</strong>: usar índice por Hamming/LSH para shortlist e, se
+quiser, <strong>re-score</strong> (ex.: cosseno).</p></li>
+</ul>
+<p><strong>Por quê</strong></p>
+<ul>
+<li>“Triplet loss” é critério de <strong>treinamento</strong>; na
+inferência a decisão é por <strong>distância</strong>.</li>
+<li>Hamming fracionário <span class="math inline">$\frac{d_H}{m}$</span>
+aproxima o <strong>ângulo</strong> entre embeddings, preservando
+similaridade.</li>
+</ul>
+<hr />
+<h2
+id="o-servidor-identifica-e-responde-ao-cliente-só-com-o-identificador-e-opcionalmente-confiança">4)
+O servidor identifica e responde ao cliente só com o identificador (e,
+opcionalmente, confiança)</h2>
+<p><strong>O que fazer</strong></p>
+<ul>
+<li>Retornar <strong>apenas</strong>
+<code>{uid, score/confiança, versão v}</code>.</li>
+<li><strong>Nunca</strong> retornar imagem, embedding ou template da
+base.</li>
+</ul>
+<p><strong>Por quê</strong></p>
+<ul>
+<li><strong>Princípio do mínimo necessário</strong>: evita vazamento e
+ataques de inferência.</li>
+<li>Mantém o cliente “<strong>cego</strong>” em relação ao acervo.</li>
+</ul>
+<hr />
+<h2 id="o-cliente-não-consegue-reconstruir-fotos-do-servidor">5) O
+cliente não consegue reconstruir fotos do servidor</h2>
+<p><strong>O que fazer</strong></p>
+<ul>
+<li>Garantir que o servidor <strong>jamais</strong> envia dados crús
+(imagens/embeddings) ao cliente.</li>
+<li>Usar <strong>templates binários ruidosos</strong> e guardar a base
+somente <strong>cifrada</strong>.</li>
+</ul>
+<p><strong>Por quê</strong></p>
+<ul>
+<li>Sem material bruto e sem segredos de base, <strong>reconstrução é
+impraticável</strong>.</li>
+</ul>
+<hr />
+<h2 id="o-cliente-não-precisa-armazenar-fotos-dos-indivíduos">6) O
+cliente não precisa armazenar fotos dos indivíduos</h2>
+<p><strong>O que fazer</strong></p>
+<ul>
+<li>Após gerar <span class="math inline"><em>z</em></span> e <span
+class="math inline"><em>t</em></span>, <strong>apagar</strong> a imagem
+e buffers (memória segura quando disponível).</li>
+<li><strong>Não</strong> persistir fotos/embeddings localmente.</li>
+</ul>
+<p><strong>Por quê</strong></p>
+<ul>
+<li><strong>Minimização</strong> + redução da superfície de incidente no
+endpoint.</li>
+</ul>
+<hr />
+<h2 id="o-cliente-descarta-a-função-de-transformação-após-cada-uso">7) O
+cliente descarta a função de transformação após cada uso</h2>
+<p><strong>O que fazer</strong></p>
+<ul>
+<li>Tratar o token de transformação como <strong>temporário</strong>:
+descartar <code>$R,b$</code>, nonces e quaisquer chaves derivadas
+<strong>imediatamente após o envio de <span
+class="math inline"><em>t</em></span></strong>.</li>
+<li>Opcional: executar a transformação em <strong>enclave local</strong>
+(quando disponível) e/ou empacotar em <strong>WASM com
+ofuscação</strong>, vinculando o token ao <strong>deviceID</strong> para
+rastreio de vazamento.</li>
+</ul>
+<p><strong>Por quê</strong></p>
+<ul>
+<li>Se o dispositivo for comprometido, <strong>não há</strong> segredo
+persistente a vazar.</li>
+<li><strong>Rastreabilidade</strong> em caso de exfiltração de
+parâmetros.</li>
+</ul>
+<hr />
+<h2 id="um-mitm-não-reconstrói-a-imagem-capturando-a-comunicação">8) Um
+MITM não reconstrói a imagem capturando a comunicação</h2>
+<p><strong>O que fazer</strong></p>
+<ul>
+<li><strong>mTLS + ECDHE</strong> (sigilo perfeito), <em>certificate
+pinning</em>, <strong>nonce+timestamp</strong> (anti-replay),
+<strong>rate-limit</strong> e <strong>auditoria</strong> assinada.</li>
+<li>Revogação/rotação: trocar <strong>versão v/diversificador</strong>
+invalida tokens antigos; reenrolar/reatualizar base conforme
+política.</li>
+</ul>
+<p><strong>Por quê</strong></p>
+<ul>
+<li>O atacante que observa o tráfego só vê <strong><span
+class="math inline"><em>t</em></span></strong> (bits ruidosos) via canal
+cifrado; sem o token válido/atual e sem acesso à base, <strong>não
+consegue</strong> reverter.</li>
+</ul>
+<hr />
+<h3 id="parâmetros-práticos-ponto-de-partida">Parâmetros práticos (ponto
+de partida)</h3>
+<ul>
+<li><strong>Embedder</strong>: <span
+class="math inline"><em>d</em> = 512</span>, L2-normalizado.</li>
+<li><strong>Template</strong>: <span
+class="math inline"><em>m</em> ∈ [512, 1024]</span> bits.</li>
+<li><strong>Ruído</strong>: <span
+class="math inline"><em>p</em> ∈ [0, 05, 0, 10]</span>.</li>
+<li><strong>Limiar</strong>: <span class="math inline"><em>τ</em></span>
+calibrado pela sua <strong>ROC</strong> (FAR/FRR/EER) no seu
+domínio.</li>
+<li><strong>Cripto em repouso</strong>: templates com
+<strong>AES-GCM</strong> (envelope encryption). Chaves mestras em
+<strong>KMS/HSM</strong>.</li>
+<li><strong>Governança de chaves</strong>: segredos raiz
+<strong>nunca</strong> saem do servidor; tokens levam apenas parâmetros
+<strong>derivados, versionados e revogáveis</strong>.</li>
+</ul>
+<h3 id="observações-importantes">Observações importantes</h3>
+<ul>
+<li><strong>Estabilidade vs. revogação</strong>: a versão (v) dá
+<strong>consistência</strong> para comparar; quando necessário,
+<strong>rotacione (v)</strong> e re-emita templates (ou retransforme a
+base).</li>
+<li><strong>Risco de endpoint</strong>: enviar a transformação ao
+cliente aumenta a superfície no dispositivo; mitigue com <strong>TTL
+curto, descarte imediato, enclave local quando disponível e telemetria
+de vazamento</strong>.</li>
+<li><strong>LGPD</strong>: dados biométricos são
+<strong>sensíveis</strong>; mantenha <strong>consentimento
+destacado</strong> (ou base de pesquisa com salvaguardas),
+<strong>RIPD/DPIA</strong>, retenção mínima e <strong>DUA</strong>
+proibindo reidentificação/redistribuição.</li>
+</ul>
+<blockquote>
+<p>Resultado: você mantém <strong>comparabilidade</strong> (mesma versão
+(v)), <strong>revogabilidade</strong> (troca de (v)),
+<strong>minimização</strong> (sem fotos/embeddings persistidos no
+cliente) e <strong>resistência prática</strong> à inversão/observação —
+mesmo adotando a aplicação da transformação <strong>no
+cliente</strong>.</p>
+</blockquote>
